@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    font-family: var(--font-sans);
+    background-color: #060913;
+    color: #e2e8f0;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+}
+
+.db-grid-bg {
+  background-color: #060913;
+  background-image:
+    radial-gradient(circle at 14% 10%, var(--realm-glow-1, rgba(34, 211, 238, 0.11)), transparent 36%),
+    radial-gradient(circle at 86% 14%, var(--realm-glow-2, rgba(139, 92, 246, 0.10)), transparent 38%),
+    radial-gradient(circle at 50% 92%, var(--realm-glow-3, rgba(16, 185, 129, 0.07)), transparent 42%),
+    linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 38px 38px, 38px 38px;
+}
+
+.glass-panel {
+  background: linear-gradient(158deg, rgba(15, 23, 42, 0.9), rgba(9, 13, 25, 0.94));
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.glass-panel-accent {
+  background: linear-gradient(158deg, rgba(17, 25, 46, 0.92), rgba(9, 13, 26, 0.96));
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--realm-border, rgba(34, 211, 238, 0.3));
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5), 0 0 28px var(--realm-shadow, rgba(34, 211, 238, 0.12));
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.55);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.45);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(34, 211, 238, 0.55);
+}
