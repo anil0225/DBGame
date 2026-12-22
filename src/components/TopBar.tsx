@@ -26,6 +26,7 @@ interface TopBarProps {
   onOpenCodex?: () => void;
   onOpenRadar?: () => void;
   onOpenCrisis?: () => void;
+  onOpenStory?: () => void;
   onOpenSnapshot: () => void;
 }
 
@@ -36,6 +37,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenCodex,
   onOpenRadar,
   onOpenCrisis,
+  onOpenStory,
   onOpenSnapshot,
 }) => {
   const { state, dispatch } = useGame();
@@ -143,6 +145,19 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         {/* Center/Right: Action buttons (Desktop) */}
         <div className="hidden md:flex items-center gap-1.5">
+          {onOpenStory && (
+            <button
+              type="button"
+              onClick={() => {
+                sfx.click();
+                onOpenStory();
+              }}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-500/15 border border-indigo-400/35 text-indigo-200 hover:bg-indigo-500/25 text-xs font-semibold transition-colors"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              Story
+            </button>
+          )}
           {onOpenCrisis && (
             <button
               type="button"

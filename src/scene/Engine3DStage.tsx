@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { Visual3DArchetype } from '../types/game';
+import { buildDataSovereignHero, buildSchemaCompanion } from './characterBuilder';
+import { buildCinematicStageEnvironment, createGameEnginePipeline } from './enginePipeline';
 
 interface Engine3DStageProps {
   archetype: Visual3DArchetype;
@@ -9,6 +11,14 @@ interface Engine3DStageProps {
   quality: 'ultra' | 'lite';
   heightClass?: string;
   caption?: string;
+  heroPose?: 'idle' | 'casting' | 'celebrate';
+}
+
+interface DataPacket {
+  mesh: THREE.Mesh;
+  curve: THREE.CatmullRomCurve3;
+  offset: number;
+  speed: number;
 }
 
 export const Engine3DStage: React.FC<Engine3DStageProps> = ({
@@ -16,323 +26,292 @@ export const Engine3DStage: React.FC<Engine3DStageProps> = ({
   accentColor,
   stepIndex,
   quality,
-  heightClass = 'h-60 sm:h-72',
+  heightClass = 'h-64 sm:h-80',
   caption,
+  heroPose = 'casting',
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const stepRef = useRef(stepIndex);
   stepRef.current = stepIndex;
+  const poseRef = useRef(heroPose);
+  poseRef.current = heroPose;
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: quality === 'ultra',
-        alpha: true,
-        powerPreference: 'high-performance',
-      });
-    } catch {
-      return;
-    }
-
-    const width = container.clientWidth || 520;
-    const height = container.clientHeight || 260;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'ultra' ? 2 : 1));
-    renderer.setSize(width, height);
-    container.innerHTML = '';
-    container.appendChild(renderer.domElement);
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(44, width / height, 0.1, 100);
-    camera.position.set(0, 3.2, 7.6);
-    camera.lookAt(0, 0, 0);
-
-    // Lighting
     const accent = new THREE.Color(accentColor);
-    const ambient = new THREE.AmbientLight(0x94a3b8, 0.9);
-    scene.add(ambient);
-    const keyLight = new THREE.PointLight(accent, 3.2, 24);
-    keyLight.position.set(4, 6, 5);
-    scene.add(keyLight);
-    const rimLight = new THREE.PointLight(0x6366f1, 2.0, 20);
-    rimLight.position.set(-5, 3, -4);
-    scene.add(rimLight);
+    const hexNum = accent.getHex();
+    const secondary = accent.clone().offsetHSL(0.14, 0, -0.05).getHex();
 
-    // Subtle floor grid
-    const grid = new THREE.GridHelper(14, 18, accent.getHex(), 0x1e293b);
-    grid.position.y = -2.0;
-    const gridMat = grid.material as THREE.Material;
-    gridMat.transparent = true;
-    gridMat.opacity = 0.28;
-    scene.add(grid);
+    const pipe = createGameEnginePipeline(container, {
+      fov: 40,
+      quality,
+      bloomStrength: 0.36,
+      bloomRadius: 0.42,
+      bloomThreshold: 0.72,
+      fogDensity: 0.022,
+    });
+    if (!pipe) return;
 
-    const root = new THREE.Group();
-    scene.add(root);
+    const { scene, camera } = pipe;
+    camera.position.set(0.4, 3.3, 8.8);
+    camera.lookAt(0, 0.05, 0);
 
-    const animatedNodes: THREE.Mesh[] = [];
-    const pulseLines: THREE.Line[] = [];
+    const env = buildCinematicStageEnvironment(scene, hexNum, secondary, 6.2);
 
-    const makeBox = (w: number, h: number, d: number, color: number, emissiveHex: number) =>
-      new THREE.Mesh(
-        new THREE.BoxGeometry(w, h, d),
-        new THREE.MeshStandardMaterial({
-          color,
-          emissive: emissiveHex,
-          emissiveIntensity: 0.45,
-          roughness: 0.25,
-          metalness: 0.55,
-        })
-      );
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
 
-    const makeSphere = (r: number, color: number, emissiveHex: number) =>
-      new THREE.Mesh(
-        new THREE.SphereGeometry(r, 20, 20),
-        new THREE.MeshStandardMaterial({
-          color,
-          emissive: emissiveHex,
-          emissiveIntensity: 0.65,
-          roughness: 0.2,
-          metalness: 0.4,
-        })
-      );
+    // 1. Articulated 3D Hero ("Kael — Data Sovereign") on left command pedestal
+    const heroRig = buildDataSovereignHero(hexNum);
+    heroRig.group.position.set(-3.75, -1.9, 1.35);
+    heroRig.group.rotation.y = 0.62;
+    heroRig.group.scale.setScalar(1.22);
+    worldGroup.add(heroRig.group);
 
-    const addEdge = (a: THREE.Vector3, b: THREE.Vector3, colorHex: number) => {
-      const geo = new THREE.BufferGeometry().setFromPoints([a, b]);
-      const mat = new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.65 });
-      const line = new THREE.Line(geo, mat);
-      root.add(line);
-      pulseLines.push(line);
+    // 2. Expressive 3D Companion Drone ("Schema-7") flying dynamically to active architecture nodes!
+    const companionRig = buildSchemaCompanion(hexNum);
+    companionRig.group.position.set(-2.3, 0.3, 1.5);
+    companionRig.group.scale.setScalar(0.95);
+    worldGroup.add(companionRig.group);
+
+    // 3. Architecture Core Group (offset slightly right to frame hero + diorama cinematically)
+    const archGroup = new THREE.Group();
+    archGroup.position.set(0.75, 0.1, 0);
+    worldGroup.add(archGroup);
+
+    const focusNodes: { mesh: THREE.Mesh; worldPos: THREE.Vector3 }[] = [];
+    const packets: DataPacket[] = [];
+
+    const obsidianMat = (emissive: number, intensity = 0.42) =>
+      new THREE.MeshPhysicalMaterial({
+        color: 0x0f172a,
+        emissive,
+        emissiveIntensity: intensity,
+        metalness: 0.68,
+        roughness: 0.24,
+        clearcoat: 0.65,
+      });
+
+    const addNode = (mesh: THREE.Mesh, pos: THREE.Vector3) => {
+      mesh.position.copy(pos);
+      mesh.castShadow = true;
+      archGroup.add(mesh);
+      focusNodes.push({ mesh, worldPos: pos.clone().add(archGroup.position) });
     };
 
-    const hexNum = accent.getHex();
+    const addConduit = (pts: THREE.Vector3[], colorHex: number, packetCount = 2, speed = 0.38) => {
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 24, 0.028, 8, false),
+        new THREE.MeshStandardMaterial({
+          color: colorHex,
+          emissive: colorHex,
+          emissiveIntensity: 0.85,
+          transparent: true,
+          opacity: 0.65,
+        })
+      );
+      archGroup.add(tube);
+
+      const pktMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: colorHex,
+        emissiveIntensity: 2.6,
+      });
+      for (let i = 0; i < packetCount; i++) {
+        const pkt = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 12), pktMat);
+        archGroup.add(pkt);
+        packets.push({ mesh: pkt, curve, offset: i / packetCount, speed });
+      }
+    };
 
     if (archetype === 'btree') {
-      const rootPos = new THREE.Vector3(0, 1.5, 0);
-      const rootNode = makeBox(1.5, 0.48, 0.7, 0x0f172a, hexNum);
-      rootNode.position.copy(rootPos);
-      root.add(rootNode);
-      animatedNodes.push(rootNode);
+      const rootP = new THREE.Vector3(0, 1.55, 0);
+      addNode(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.5, 0.78), obsidianMat(hexNum, 0.75)), rootP);
 
-      const branchXs = [-1.9, 0, 1.9];
-      branchXs.forEach((bx) => {
-        const bp = new THREE.Vector3(bx, 0.2, 0);
-        const branch = makeBox(1.1, 0.42, 0.6, 0x1e293b, hexNum);
-        branch.position.copy(bp);
-        root.add(branch);
-        animatedNodes.push(branch);
-        addEdge(rootPos, bp, hexNum);
+      const branches = [new THREE.Vector3(-1.95, 0.2, 0), new THREE.Vector3(0, 0.2, 0), new THREE.Vector3(1.95, 0.2, 0)];
+      branches.forEach((bp, i) => {
+        addNode(new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.44, 0.64), obsidianMat(hexNum, 0.48)), bp);
+        addConduit([rootP, rootP.clone().lerp(bp, 0.5).add(new THREE.Vector3(0, 0.12, 0.25)), bp], hexNum, i === 1 ? 2 : 1, 0.45);
       });
 
-      const leafXs = [-3.0, -1.8, -0.6, 0.6, 1.8, 3.0];
+      const leafXs = [-2.75, -1.65, -0.55, 0.55, 1.65, 2.75];
       leafXs.forEach((lx, i) => {
-        const lp = new THREE.Vector3(lx, -1.1, 0);
-        const leaf = makeBox(0.85, 0.36, 0.55, 0x0f172a, 0x10b981);
-        leaf.position.copy(lp);
-        root.add(leaf);
-        animatedNodes.push(leaf);
-        const parentX = branchXs[Math.floor(i / 2)];
-        addEdge(new THREE.Vector3(parentX, 0.2, 0), lp, 0x38bdf8);
+        const lp = new THREE.Vector3(lx, -1.15, 0);
+        addNode(new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.38, 0.58), obsidianMat(0x10b981, 0.55)), lp);
+        const parent = branches[Math.floor(i / 2)];
+        addConduit([parent, lp], 0x38bdf8, 1, 0.52);
         if (i > 0) {
-          addEdge(new THREE.Vector3(leafXs[i - 1], -1.1, 0), lp, 0x10b981);
+          addConduit([new THREE.Vector3(leafXs[i - 1], -1.15, 0), lp], 0x10b981, 1, 0.65);
         }
       });
     } else if (archetype === 'mvcc') {
-      [-1.1, 0, 1.1].forEach((y, i) => {
-        const slab = makeBox(2.8 - i * 0.2, 0.35, 1.4, 0x0f172a, i === 2 ? hexNum : 0x6366f1);
-        slab.position.set(0, y, 0);
-        root.add(slab);
-        animatedNodes.push(slab);
+      const slabs = [-1.15, 0.0, 1.15];
+      slabs.forEach((y, i) => {
+        const slab = new THREE.Mesh(
+          new THREE.BoxGeometry(3.2 - i * 0.25, 0.38, 1.55),
+          obsidianMat(i === 2 ? hexNum : i === 1 ? 0x818cf8 : 0x475569, i === 2 ? 0.8 : 0.4)
+        );
+        addNode(slab, new THREE.Vector3(0, y, 0));
       });
       const lens = new THREE.Mesh(
-        new THREE.TorusGeometry(2.2, 0.06, 12, 64),
-        new THREE.MeshStandardMaterial({ color: hexNum, emissive: hexNum, emissiveIntensity: 0.9 })
+        new THREE.TorusGeometry(2.35, 0.06, 12, 72),
+        new THREE.MeshStandardMaterial({ color: hexNum, emissive: hexNum, emissiveIntensity: 1.9 })
       );
-      lens.rotation.x = Math.PI / 2.2;
-      root.add(lens);
-      animatedNodes.push(lens);
+      lens.rotation.x = Math.PI / 2.25;
+      archGroup.add(lens);
+      addConduit([new THREE.Vector3(-2.4, 1.15, 0), new THREE.Vector3(0, 1.15, 0.9), new THREE.Vector3(2.4, 1.15, 0)], hexNum, 3, 0.42);
+      addConduit([new THREE.Vector3(-2.1, 0, 0), new THREE.Vector3(0, -1.15, 0.8), new THREE.Vector3(2.1, -1.15, 0)], 0x818cf8, 2, 0.36);
     } else if (archetype === 'redis-memory') {
-      const core = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.95, 1),
-        new THREE.MeshStandardMaterial({
-          color: 0x1e1b4b,
-          emissive: hexNum,
-          emissiveIntensity: 0.7,
-          wireframe: false,
-          roughness: 0.15,
-          metalness: 0.7,
-        })
-      );
-      root.add(core);
-      animatedNodes.push(core);
-      [1.75, 2.5].forEach((radius, rIdx) => {
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 1), obsidianMat(hexNum, 1.1));
+      addNode(core, new THREE.Vector3(0, 0.15, 0));
+      [1.8, 2.65].forEach((r, ri) => {
         const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(radius, 0.04, 10, 64),
-          new THREE.MeshStandardMaterial({ color: hexNum, emissive: hexNum, emissiveIntensity: 0.8 })
+          new THREE.TorusGeometry(r, 0.045, 12, 72),
+          new THREE.MeshStandardMaterial({ color: ri === 0 ? hexNum : 0xf59e0b, emissive: ri === 0 ? hexNum : 0xf59e0b, emissiveIntensity: 1.6 })
         );
-        ring.rotation.x = Math.PI / 2 + (rIdx === 0 ? 0.35 : -0.35);
-        root.add(ring);
+        ring.rotation.x = Math.PI / 2 + (ri === 0 ? 0.3 : -0.28);
+        archGroup.add(ring);
+
+        const ringPts: THREE.Vector3[] = [];
         for (let i = 0; i < 6; i++) {
           const ang = (i / 6) * Math.PI * 2;
-          const orb = makeSphere(0.2, 0x0f172a, rIdx === 0 ? hexNum : 0xf59e0b);
-          orb.position.set(Math.cos(ang) * radius, Math.sin(ang) * 0.4, Math.sin(ang) * radius);
-          root.add(orb);
-          animatedNodes.push(orb);
+          const p = new THREE.Vector3(Math.cos(ang) * r, Math.sin(ang) * 0.45 + 0.15, Math.sin(ang) * r);
+          ringPts.push(p);
+          addNode(new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 0), obsidianMat(ri === 0 ? hexNum : 0xf59e0b, 0.9)), p);
         }
+        ringPts.push(ringPts[0].clone());
+        addConduit(ringPts, ri === 0 ? hexNum : 0xf59e0b, 3, 0.45 + ri * 0.15);
       });
     } else if (archetype === 'hash-ring' || archetype === 'redis-cluster') {
       const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(2.3, 0.07, 14, 72),
-        new THREE.MeshStandardMaterial({ color: hexNum, emissive: hexNum, emissiveIntensity: 0.75 })
+        new THREE.TorusGeometry(2.35, 0.075, 14, 80),
+        new THREE.MeshStandardMaterial({ color: hexNum, emissive: hexNum, emissiveIntensity: 1.55 })
       );
       ring.rotation.x = Math.PI / 2;
-      root.add(ring);
-      const count = 6;
-      for (let i = 0; i < count; i++) {
-        const ang = (i / count) * Math.PI * 2;
-        const pos = new THREE.Vector3(Math.cos(ang) * 2.3, 0.2, Math.sin(ang) * 2.3);
-        const pillar = makeBox(0.65, 1.1, 0.65, 0x0f172a, i === 0 ? 0xf43f5e : hexNum);
-        pillar.position.copy(pos);
-        root.add(pillar);
-        animatedNodes.push(pillar);
-        addEdge(new THREE.Vector3(0, 0.2, 0), pos, hexNum);
-      }
-      const router = makeSphere(0.42, 0x0f172a, 0x22d3ee);
-      router.position.set(0, 0.2, 0);
-      root.add(router);
-      animatedNodes.push(router);
-    } else if (archetype === 'mongo-pipeline') {
-      const xs = [-2.7, -0.9, 0.9, 2.7];
-      xs.forEach((x, idx) => {
-        const cyl = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.55, 0.55, 0.9, 6),
-          new THREE.MeshStandardMaterial({
-            color: 0x0f172a,
-            emissive: hexNum,
-            emissiveIntensity: 0.4 + idx * 0.14,
-            metalness: 0.6,
-            roughness: 0.25,
-          })
+      archGroup.add(ring);
+
+      const router = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), obsidianMat(0x22d3ee, 1.4));
+      addNode(router, new THREE.Vector3(0, 0.25, 0));
+
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        const pos = new THREE.Vector3(Math.cos(ang) * 2.35, 0.15, Math.sin(ang) * 2.35);
+        const pillar = new THREE.Mesh(
+          new THREE.BoxGeometry(0.68, 1.25, 0.68),
+          obsidianMat(i === 0 ? 0xf43f5e : hexNum, i === 0 ? 1.1 : 0.6)
         );
-        cyl.position.set(x, 0, 0);
-        root.add(cyl);
-        animatedNodes.push(cyl);
-        if (idx > 0) {
-          addEdge(new THREE.Vector3(xs[idx - 1], 0, 0), new THREE.Vector3(x, 0, 0), hexNum);
-        }
+        addNode(pillar, pos);
+        addConduit([new THREE.Vector3(0, 0.25, 0), pos.clone().multiplyScalar(0.5).add(new THREE.Vector3(0, 0.45, 0)), pos], i === 0 ? 0xf43f5e : hexNum, 1, 0.55);
+      }
+    } else if (archetype === 'mongo-pipeline') {
+      const xs = [-2.55, -0.85, 0.85, 2.55];
+      const pts = xs.map((x, idx) => new THREE.Vector3(x, Math.sin(idx * 0.9) * 0.25, 0));
+      pts.forEach((p, idx) => {
+        const gate = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.05, 6), obsidianMat(hexNum, 0.5 + idx * 0.18));
+        addNode(gate, p);
       });
+      addConduit(pts, hexNum, 5, 0.34);
     } else if (archetype === 'mongo-shards') {
-      const shardXs = [-2.2, 0, 2.2];
+      const shardXs = [-2.1, 0, 2.1];
       shardXs.forEach((x, idx) => {
-        const primary = makeBox(0.95, 1.35, 0.95, 0x0f172a, hexNum);
-        primary.position.set(x, 0.3, -0.4);
-        root.add(primary);
-        animatedNodes.push(primary);
-        const replica = makeBox(0.65, 0.85, 0.65, 0x1e293b, 0x38bdf8);
-        replica.position.set(x, -0.35, 1.15);
-        root.add(replica);
-        animatedNodes.push(replica);
-        addEdge(primary.position, replica.position, hexNum);
+        const pPos = new THREE.Vector3(x, 0.35, -0.45);
+        const rPos = new THREE.Vector3(x, -0.45, 1.25);
+        addNode(new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.45, 1.0), obsidianMat(hexNum, 0.85)), pPos);
+        addNode(new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.9, 0.68), obsidianMat(0x38bdf8, 0.55)), rPos);
+        addConduit([pPos, pPos.clone().lerp(rPos, 0.5).add(new THREE.Vector3(0, 0.4, 0)), rPos], hexNum, 2, 0.48);
         if (idx > 0) {
-          addEdge(new THREE.Vector3(shardXs[idx - 1], 0.3, -0.4), primary.position, 0x34d399);
+          addConduit([new THREE.Vector3(shardXs[idx - 1], 0.35, -0.45), pPos], 0x34d399, 1, 0.4);
         }
       });
     } else if (archetype === 'lsm-tree') {
-      // Memtable top funneling down into widening immutable SSTable levels
       const levels = [
-        { y: 1.4, w: 1.5, color: 0x22d3ee },
-        { y: 0.45, w: 2.5, color: hexNum },
-        { y: -0.45, w: 3.7, color: 0xf97316 },
-        { y: -1.35, w: 5.0, color: 0xef4444 },
+        { y: 1.45, w: 1.65, c: 0x22d3ee },
+        { y: 0.48, w: 2.65, c: hexNum },
+        { y: -0.48, w: 3.85, c: 0xf97316 },
+        { y: -1.42, w: 5.0, c: 0xef4444 },
       ];
-      levels.forEach((lv, i) => {
-        const slab = makeBox(lv.w, 0.42, 1.15, 0x0f172a, lv.color);
-        slab.position.set(0, lv.y, 0);
-        root.add(slab);
-        animatedNodes.push(slab);
-        if (i > 0) {
-          addEdge(new THREE.Vector3(0, levels[i - 1].y, 0), new THREE.Vector3(0, lv.y, 0), hexNum);
-        }
+      const pts: THREE.Vector3[] = [];
+      levels.forEach((lv) => {
+        const p = new THREE.Vector3(0, lv.y, 0);
+        pts.push(p);
+        addNode(new THREE.Mesh(new THREE.BoxGeometry(lv.w, 0.42, 1.2), obsidianMat(lv.c, 0.72)), p);
       });
+      addConduit(pts, hexNum, 4, 0.42);
     } else if (archetype === 'graph-mesh') {
       const pts = [
-        new THREE.Vector3(0, 1.1, 0),
-        new THREE.Vector3(-2.1, 0.4, 0.9),
-        new THREE.Vector3(2.0, 0.5, 0.8),
-        new THREE.Vector3(-1.4, -0.9, -1.0),
-        new THREE.Vector3(1.5, -0.8, -1.1),
-        new THREE.Vector3(0, -0.2, 1.8),
-        new THREE.Vector3(0, -1.2, 0),
+        new THREE.Vector3(0, 1.2, 0),
+        new THREE.Vector3(-2.1, 0.45, 0.85),
+        new THREE.Vector3(2.05, 0.55, 0.8),
+        new THREE.Vector3(-1.45, -0.9, -0.95),
+        new THREE.Vector3(1.5, -0.85, -1.05),
+        new THREE.Vector3(0, -0.15, 1.75),
+        new THREE.Vector3(0, -1.25, 0),
       ];
       pts.forEach((p, idx) => {
-        const node = makeSphere(idx === 0 ? 0.42 : 0.3, 0x0f172a, idx % 2 === 0 ? hexNum : 0xec4899);
-        node.position.copy(p);
-        root.add(node);
-        animatedNodes.push(node);
+        addNode(
+          new THREE.Mesh(new THREE.IcosahedronGeometry(idx === 0 ? 0.44 : 0.32, 1), obsidianMat(idx % 2 === 0 ? hexNum : 0xec4899, 1.0)),
+          p
+        );
       });
-      const pairs = [
+      const edges = [
         [0, 1], [0, 2], [0, 5], [1, 3], [2, 4], [1, 5], [2, 5], [3, 6], [4, 6], [3, 4],
       ];
-      pairs.forEach(([a, b]) => addEdge(pts[a], pts[b], hexNum));
+      edges.forEach(([a, b], i) => addConduit([pts[a], pts[b]], i % 2 === 0 ? hexNum : 0xec4899, 1, 0.46));
     } else if (archetype === 'inverted-index') {
       for (let i = 0; i < 4; i++) {
-        const termNode = makeBox(1.1, 0.36, 0.5, 0x0f172a, hexNum);
-        termNode.position.set(-2.2, 1.2 - i * 0.8, 0);
-        root.add(termNode);
-        animatedNodes.push(termNode);
-
-        const docNode = makeBox(1.3, 0.36, 0.7, 0x1e293b, 0x10b981);
-        docNode.position.set(2.2, 1.2 - i * 0.8, 0);
-        root.add(docNode);
-        animatedNodes.push(docNode);
-
-        addEdge(termNode.position, docNode.position, hexNum);
+        const tPos = new THREE.Vector3(-2.1, 1.25 - i * 0.85, 0);
+        const dPos = new THREE.Vector3(2.1, 1.25 - i * 0.85, 0);
+        addNode(new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.38, 0.55), obsidianMat(hexNum, 0.85)), tPos);
+        addNode(new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.38, 0.72), obsidianMat(0x10b981, 0.65)), dPos);
+        addConduit([tPos, new THREE.Vector3(0, tPos.y + 0.2, 0.35), dPos], hexNum, 2, 0.52);
         if (i < 3) {
-          addEdge(termNode.position, new THREE.Vector3(2.2, 1.2 - (i + 1) * 0.8, 0), 0x818cf8);
+          addConduit([tPos, new THREE.Vector3(2.1, 1.25 - (i + 1) * 0.85, 0)], 0x818cf8, 1, 0.42);
         }
       }
     } else {
-      // vector-hnsw: 3 hierarchical small-world layers
-      const layerYs = [1.3, 0.0, -1.3];
+      // vector-hnsw: 3 glowing semantic layers + greedy descent laser trail
+      const layerYs = [1.35, 0.0, -1.35];
+      const descentPts: THREE.Vector3[] = [];
       layerYs.forEach((y, li) => {
         const plane = new THREE.Mesh(
           new THREE.BoxGeometry(4.6, 0.06, 2.8),
-          new THREE.MeshStandardMaterial({
+          new THREE.MeshPhysicalMaterial({
             color: 0x0f172a,
             emissive: hexNum,
-            emissiveIntensity: 0.22,
+            emissiveIntensity: 0.25,
             transparent: true,
-            opacity: 0.5,
+            opacity: 0.48,
+            clearcoat: 0.8,
           })
         );
         plane.position.y = y;
-        root.add(plane);
+        archGroup.add(plane);
 
         const count = li === 0 ? 3 : li === 1 ? 5 : 7;
-        const layerPts: THREE.Vector3[] = [];
+        const lPts: THREE.Vector3[] = [];
         for (let i = 0; i < count; i++) {
-          const ang = (i / count) * Math.PI * 2 + li * 0.5;
-          const r = 0.8 + (i % 2) * 0.85;
-          const pos = new THREE.Vector3(Math.cos(ang) * r, y + 0.18, Math.sin(ang) * (r * 0.6));
-          layerPts.push(pos);
-          const orb = makeSphere(0.18, 0x0f172a, li === 0 ? 0xf59e0b : hexNum);
-          orb.position.copy(pos);
-          root.add(orb);
-          animatedNodes.push(orb);
+          const ang = (i / count) * Math.PI * 2 + li * 0.55;
+          const r = 0.85 + (i % 2) * 0.85;
+          const pos = new THREE.Vector3(Math.cos(ang) * r, y + 0.2, Math.sin(ang) * (r * 0.62));
+          lPts.push(pos);
+          addNode(new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 16), obsidianMat(li === 0 ? 0xf59e0b : hexNum, 1.2)), pos);
         }
-        for (let i = 0; i < layerPts.length - 1; i++) {
-          addEdge(layerPts[i], layerPts[i + 1], hexNum);
+        descentPts.push(lPts[0]);
+        for (let i = 0; i < lPts.length - 1; i++) {
+          addConduit([lPts[i], lPts[i + 1]], hexNum, 1, 0.36);
         }
       });
+      addConduit(descentPts, 0xf59e0b, 3, 0.58);
     }
 
-    // Drag-to-orbit pointer support
+    // Smooth Drag-to-Orbit controls
     let isDragging = false;
     let prevX = 0;
-    let targetRotY = 0;
-    let currentRotY = 0;
+    let targetRotY = -0.14;
+    let currentRotY = -0.14;
 
     const onDown = (e: PointerEvent) => {
       isDragging = true;
@@ -340,54 +319,72 @@ export const Engine3DStage: React.FC<Engine3DStageProps> = ({
     };
     const onMove = (e: PointerEvent) => {
       if (!isDragging) return;
-      targetRotY += (e.clientX - prevX) * 0.01;
+      targetRotY += (e.clientX - prevX) * 0.0085;
       prevX = e.clientX;
     };
     const onUp = () => {
       isDragging = false;
     };
 
-    const dom = renderer.domElement;
+    const dom = pipe.renderer.domElement;
     dom.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
 
-    let rafId = 0;
+    const onResize = () => {
+      if (!container) return;
+      pipe.resize(container.clientWidth || 720, container.clientHeight || 320);
+    };
+    window.addEventListener('resize', onResize);
+
     const clock = new THREE.Clock();
+    const companionGoal = new THREE.Vector3();
+    let rafId = 0;
 
     const animate = () => {
       rafId = requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
-      if (!isDragging) {
-        targetRotY += quality === 'ultra' ? 0.0045 : 0.0025;
-      }
-      currentRotY += (targetRotY - currentRotY) * 0.08;
-      root.rotation.y = currentRotY;
+      env.updateEnv(t);
 
-      const activeIdx = stepRef.current % Math.max(1, animatedNodes.length);
-      animatedNodes.forEach((mesh, idx) => {
-        const isHighlighted = idx === activeIdx || idx % 3 === stepRef.current % 3;
-        const scale = isHighlighted ? 1.12 + Math.sin(t * 4.2 + idx) * 0.07 : 0.96;
-        mesh.scale.setScalar(scale);
-        const mat = mesh.material as THREE.MeshStandardMaterial;
+      if (!isDragging) {
+        // Gentle cinematic breathing sway instead of dizzying constant spinning
+        targetRotY = -0.12 + Math.sin(t * 0.38) * 0.24;
+      }
+      currentRotY += (targetRotY - currentRotY) * 0.06;
+      worldGroup.rotation.y = currentRotY;
+
+      heroRig.update(t, poseRef.current);
+
+      const activeIdx = stepRef.current % Math.max(1, focusNodes.length);
+      const activeTarget = focusNodes[activeIdx];
+
+      focusNodes.forEach((entry, idx) => {
+        const isHit = idx === activeIdx;
+        const targetScale = isHit ? 1.18 + Math.sin(t * 5) * 0.06 : 0.96;
+        entry.mesh.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.1);
+        const mat = entry.mesh.material as THREE.MeshPhysicalMaterial;
         if (mat && 'emissiveIntensity' in mat) {
-          mat.emissiveIntensity = isHighlighted ? 0.95 + Math.sin(t * 5) * 0.25 : 0.35;
+          mat.emissiveIntensity = isHit ? 1.65 + Math.sin(t * 6) * 0.35 : 0.45;
         }
       });
 
-      renderer.render(scene, camera);
+      // Fly Schema-7 companion drone right beside the active highlighted node!
+      if (activeTarget) {
+        companionGoal.copy(activeTarget.worldPos).add(new THREE.Vector3(-0.75, 0.72, 0.95));
+      } else {
+        companionGoal.set(-1.8, 0.6, 1.4);
+      }
+      companionRig.update(t, companionGoal, poseRef.current === 'celebrate');
+
+      // Stream glowing data packets along conduits
+      packets.forEach((p) => {
+        const u = (t * p.speed + p.offset) % 1;
+        p.curve.getPointAt(u, p.mesh.position);
+      });
+
+      pipe.render();
     };
     animate();
-
-    const onResize = () => {
-      if (!container) return;
-      const w = container.clientWidth || 520;
-      const h = container.clientHeight || 260;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-    };
-    window.addEventListener('resize', onResize);
 
     return () => {
       cancelAnimationFrame(rafId);
@@ -395,20 +392,28 @@ export const Engine3DStage: React.FC<Engine3DStageProps> = ({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('resize', onResize);
-      renderer.dispose();
+      pipe.dispose();
     };
   }, [archetype, accentColor, quality]);
 
   return (
-    <div className={`relative w-full ${heightClass} rounded-2xl overflow-hidden border border-slate-700/70 bg-slate-950/90`}>
+    <div className={`relative w-full ${heightClass} rounded-2xl overflow-hidden border border-slate-700/80 bg-[#050814] shadow-2xl`}>
       <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
-      <div className="pointer-events-none absolute top-2.5 left-3 flex items-center gap-2">
-        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider bg-slate-900/85 border border-slate-700/80 text-slate-300">
-          3D Internals · {archetype}
+      <div className="pointer-events-none absolute top-3 left-3 flex flex-wrap items-center gap-2">
+        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider bg-slate-950/85 border border-cyan-400/35 text-cyan-200 backdrop-blur-md">
+          Live 3D Engine · {archetype}
+        </span>
+        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-slate-950/80 border border-slate-700/80 text-amber-300 backdrop-blur-md">
+          Kael + Schema-7 Active
         </span>
       </div>
-      <div className="pointer-events-none absolute bottom-2.5 right-3 text-[10px] font-mono text-slate-400 bg-slate-900/80 px-2 py-0.5 rounded-md border border-slate-800">
-        {caption || 'Drag to orbit 3D architecture'}
+      <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
+        <span className="text-[11px] font-medium text-slate-200 bg-slate-950/80 px-2.5 py-1 rounded-lg border border-slate-700/80 backdrop-blur-md truncate">
+          {caption || 'Drag to orbit 3D architecture'}
+        </span>
+        <span className="hidden sm:inline text-[10px] font-mono text-slate-400 bg-slate-950/80 px-2 py-1 rounded-lg border border-slate-800">
+          Drag to Orbit
+        </span>
       </div>
     </div>
   );

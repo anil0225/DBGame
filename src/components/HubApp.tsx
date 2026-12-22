@@ -13,6 +13,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { ALL_CURRICULA, ALL_RECALL_CARDS } from '../data';
+import { REALM_STORIES, resolveArtUrl } from '../data/storyCampaign';
 import { getShareableTrackPath, getTrackUrl } from '../engine/routes';
 import { sfx } from '../engine/sfx';
 import { Engine3DStage } from '../scene/Engine3DStage';
@@ -80,11 +81,36 @@ const HubShell: React.FC = () => {
             </h1>
 
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
-              An interactive, 3D-visualized, 100% local-first gamified learning universe for{' '}
-              <strong className="text-white">SQL, Redis, MongoDB, DynamoDB/Cassandra, Neo4j Graph, and Search/Vector DBs</strong>.
-              Each database has its own <strong className="text-cyan-300">dedicated landing page and direct shareable link</strong>,
-              real in-browser query sandboxes, 3-Shield Boss Arenas, 60s Production Crisis Blitz, and SM-2 spaced repetition!
+              Step into the boots of <strong className="text-white">Kael, the Data Sovereign</strong> alongside your AI familiar{' '}
+              <strong className="text-amber-300">Schema-7</strong>. Six primordial Data Citadels are under siege by the Entropy Cascade—reclaim every database from foundational syntax to storage-engine internals, with{' '}
+              <strong className="text-cyan-300">dedicated landing pages, bespoke 3D Boss Arenas, and real in-browser sandboxes</strong>.
             </p>
+
+            {/* Hero & Companion Cast Strip */}
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2.5 px-3 py-2 rounded-2xl bg-slate-900/90 border border-slate-700/80">
+                <img
+                  src={resolveArtUrl('hero-architect.jpg', false)}
+                  alt="Kael, the Data Sovereign"
+                  className="w-11 h-11 rounded-xl object-cover border border-cyan-400/70"
+                />
+                <div>
+                  <div className="text-xs font-bold text-white">Kael · Data Sovereign</div>
+                  <div className="text-[10px] font-mono text-cyan-300">Playable 3D Hero</div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2.5 px-3 py-2 rounded-2xl bg-slate-900/90 border border-slate-700/80">
+                <img
+                  src={resolveArtUrl('companion-schema.jpg', false)}
+                  alt="Schema-7 AI Familiar"
+                  className="w-11 h-11 rounded-xl object-cover border border-amber-400/70"
+                />
+                <div>
+                  <div className="text-xs font-bold text-white">Schema-7 · AI Familiar</div>
+                  <div className="text-[10px] font-mono text-amber-300">Live 3D Tactical Drone</div>
+                </div>
+              </div>
+            </div>
 
             {/* Unified Global Progress Badges */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
@@ -165,28 +191,31 @@ const HubShell: React.FC = () => {
               );
               const pct = Math.round(((bossesDone + doneM) / Math.max(1, worlds.length + totalM)) * 100);
               const href = getTrackUrl(meta.id);
+              const story = REALM_STORIES[meta.id];
+              const bannerSrc = resolveArtUrl(story.bannerArtFile, false);
 
               return (
                 <a
                   key={meta.id}
                   href={href}
-                  className="glass-panel rounded-3xl p-5 flex flex-col justify-between gap-4 border border-slate-800 hover:border-slate-500 transition-all hover:-translate-y-0.5 group relative overflow-hidden"
+                  className="glass-panel rounded-3xl flex flex-col justify-between border border-slate-800 hover:border-slate-500 transition-all hover:-translate-y-1 group relative overflow-hidden"
                 >
-                  {/* Top accent bar */}
-                  <div
-                    className="absolute top-0 left-0 right-0 h-1 opacity-85"
-                    style={{ backgroundColor: meta.theme.accentHex }}
-                  />
-
-                  <div className="space-y-3 pt-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold border ${meta.theme.badgeClass}`}>
+                  {/* Bespoke AAA Realm Environment Banner */}
+                  <div className="relative h-36 w-full overflow-hidden bg-slate-950">
+                    <img
+                      src={bannerSrc}
+                      alt={story.citadelName}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0b1122] via-[#0b1122]/35 to-transparent" />
+                    <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold border backdrop-blur-md bg-slate-950/75 ${meta.theme.badgeClass}`}>
                         {meta.category}
                       </span>
                       <button
                         type="button"
                         onClick={(e) => handleCopyLink(e, meta.id)}
-                        className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-900/90 border border-slate-700 hover:border-cyan-400/60 text-[10px] font-mono text-slate-300 z-10"
+                        className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-950/85 border border-slate-700 hover:border-cyan-400/60 text-[10px] font-mono text-slate-200 z-10 backdrop-blur-md"
                         title={`Copy direct link for ${meta.name}`}
                       >
                         {copiedId === meta.id ? (
@@ -201,13 +230,21 @@ const HubShell: React.FC = () => {
                         )}
                       </button>
                     </div>
+                    <div className="absolute bottom-2.5 left-4 right-4">
+                      <div className="text-[10px] font-mono uppercase tracking-wider text-amber-300 drop-shadow">
+                        {story.chapterBadge}
+                      </div>
+                    </div>
+                  </div>
 
+                  <div className="p-5 pt-3 flex-1 flex flex-col justify-between gap-4">
+                  <div className="space-y-2.5">
                     <div>
                       <h3 className="text-xl font-display font-bold text-white group-hover:text-cyan-200 transition-colors flex items-center justify-between">
                         <span>{meta.name}</span>
                         <ArrowUpRight className="w-5 h-5 text-slate-400 group-hover:text-white transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0" />
                       </h3>
-                      <p className="text-xs text-slate-400 mt-0.5">{meta.tagline}</p>
+                      <p className="text-xs text-slate-400 mt-0.5">{story.chapterTitle}</p>
                     </div>
 
                     <p className="text-xs text-slate-300 leading-relaxed">{meta.description}</p>
@@ -219,11 +256,11 @@ const HubShell: React.FC = () => {
                       </span>
                       <span className="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-[10px] font-mono text-slate-300 flex items-center gap-1">
                         <Shield className="w-3 h-3 text-rose-400" />
-                        {worlds.length} Bosses
+                        {worlds.length} 3D Bosses
                       </span>
                       <span className="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-[10px] font-mono text-slate-300 flex items-center gap-1">
                         <Cpu className="w-3 h-3 text-indigo-400" />
-                        3D Engine Sims
+                        Bloom 3D Sims
                       </span>
                     </div>
                   </div>
@@ -248,6 +285,7 @@ const HubShell: React.FC = () => {
                     >
                       Open {meta.shortName} Landing Page →
                     </div>
+                  </div>
                   </div>
                 </a>
               );

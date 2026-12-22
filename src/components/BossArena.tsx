@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Shield, ShieldAlert, Skull, Sparkles, Trophy, XCircle } from 'lucide-react';
+import { REALM_STORIES } from '../data/storyCampaign';
 import { sfx } from '../engine/sfx';
-import { WorldBoss } from '../types/game';
+import { Boss3DStage } from '../scene/Boss3DStage';
+import { useGame } from '../store/useGameStore';
+import { TrackId, WorldBoss } from '../types/game';
 import { CodeBlock } from './CodeBlock';
 
 interface BossArenaProps {
+  trackId: TrackId;
   boss: WorldBoss;
   alreadyDefeated: boolean;
   accentHex: string;
@@ -12,11 +16,15 @@ interface BossArenaProps {
 }
 
 export const BossArena: React.FC<BossArenaProps> = ({
+  trackId,
   boss,
   alreadyDefeated,
   accentHex,
   onDefeat,
 }) => {
+  const { state } = useGame();
+  const banter = REALM_STORIES[trackId].bossBanter;
+
   const [brokenShields, setBrokenShields] = useState<Record<string, boolean>>(() =>
     alreadyDefeated
       ? Object.fromEntries(boss.shields.map((s) => [s.id, true]))
@@ -25,8 +33,20 @@ export const BossArena: React.FC<BossArenaProps> = ({
   const [activeIdx, setActiveIdx] = useState(0);
   const [wrongIdx, setWrongIdx] = useState<number | null>(null);
   const [lastExplanation, setLastExplanation] = useState<string | null>(null);
+  const [combatEvent, setCombatEvent] = useState<{
+    type: 'intro' | 'crack' | 'deflect' | 'victory';
+    seq: number;
+  }>({ type: alreadyDefeated ? 'victory' : 'intro', seq: 0 });
+  const [dialogueLine, setDialogueLine] = useState<string>(
+    alreadyDefeated ? banter.onDefeat : banter.intro
+  );
 
-  const brokenCount = boss.shields.filter((s) => brokenShields[s.id]).length;
+  const brokenTuple: [boolean, boolean, boolean] = [
+    Boolean(brokenShields[boss.shields[0].id]),
+    Boolean(brokenShields[boss.shields[1].id]),
+    Boolean(brokenShields[boss.shields[2].id]),
+  ];
+  const brokenCount = brokenTuple.filter(Boolean).length;
   const defeated = alreadyDefeated || brokenCount === boss.shields.length;
   const activeShield = boss.shields[activeIdx];
 
@@ -40,23 +60,40 @@ export const BossArena: React.FC<BossArenaProps> = ({
       const nextBrokenCount = boss.shields.filter((s) => next[s.id]).length;
       if (nextBrokenCount === boss.shields.length) {
         sfx.bossVictory();
+        setDialogueLine(banter.onDefeat);
+        setCombatEvent((e) => ({ type: 'victory', seq: e.seq + 1 }));
         onDefeat(boss.xpReward);
       } else {
         sfx.bossHit();
+        setDialogueLine(banter.onCrack);
+        setCombatEvent((e) => ({ type: 'crack', seq: e.seq + 1 }));
         const nextUnbroken = boss.shields.findIndex((s) => !next[s.id]);
         if (nextUnbroken >= 0) {
-          window.setTimeout(() => setActiveIdx(nextUnbroken), 650);
+          window.setTimeout(() => setActiveIdx(nextUnbroken), 800);
         }
       }
     } else {
       setWrongIdx(optIdx);
+      setDialogueLine(banter.onDeflect);
+      setCombatEvent((e) => ({ type: 'deflect', seq: e.seq + 1 }));
       sfx.error();
     }
   };
 
   return (
     <div className="space-y-4">
-      {/* Boss Banner + 3-Shield HP Bar */}
+      {/* Real-Engine 3D Boss Combat Arena */}
+      <Boss3DStage
+        bossName={boss.name}
+        accentColor={accentHex}
+        quality={state.settings.quality3D}
+        shieldsBroken={brokenTuple}
+        defeated={defeated}
+        lastEvent={combatEvent}
+        dialogueLine={dialogueLine}
+      />
+
+      {/* Boss Header + 3-Shield Selector */}
       <div className="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-rose-950/60 via-slate-900/95 to-slate-950 border border-rose-500/35 space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -76,19 +113,20 @@ export const BossArena: React.FC<BossArenaProps> = ({
                   +{boss.xpReward} XP
                 </span>
               </div>
-              <p className="text-xs text-rose-200/80">{boss.title} — {boss.flavor}</p>
+              <p className="text-xs text-rose-200/80">
+                {boss.title} — {boss.flavor}
+              </p>
             </div>
           </div>
 
           <div className="text-right">
-            <div className="text-[11px] font-mono text-slate-400">Boss Shields</div>
+            <div className="text-[11px] font-mono text-slate-400">Fresnel Energy Shields</div>
             <div className="text-sm font-bold text-white">
-              {3 - brokenCount} / 3 Remaining
+              {3 - brokenCount} / 3 Active
             </div>
           </div>
         </div>
 
-        {/* 3-Shield Selector Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           {boss.shields.map((sh, idx) => {
             const isBroken = Boolean(brokenShields[sh.id]);
@@ -127,7 +165,7 @@ export const BossArena: React.FC<BossArenaProps> = ({
         </div>
       </div>
 
-      {/* Active Shield Encounter */}
+      {/* Active Shield Tactical Strike */}
       <div className="glass-panel rounded-2xl p-4 sm:p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -181,7 +219,7 @@ export const BossArena: React.FC<BossArenaProps> = ({
         {wrongIdx !== null && (
           <div className="rounded-xl bg-rose-500/15 border border-rose-400/40 p-3 text-xs text-rose-200 flex items-center gap-2">
             <XCircle className="w-4 h-4 shrink-0" />
-            Shield deflected that strike — rethink the internals and attack again!
+            Fresnel dome deflected your strike — recalibrate your architecture and fire again!
           </div>
         )}
 
@@ -196,7 +234,7 @@ export const BossArena: React.FC<BossArenaProps> = ({
           <div className="rounded-xl bg-amber-500/15 border border-amber-400/45 p-3.5 text-sm text-amber-100 flex items-center gap-2.5">
             <Trophy className="w-5 h-5 text-amber-300 shrink-0" />
             <span>
-              <strong>Boss Defeated!</strong> All 3 shields shattered — World Mastered and SM-2 Recall Cards unlocked.
+              <strong>Boss Titan Obliterated!</strong> All 3 Fresnel domes shattered — World Mastered and SM-2 Recall Cards unlocked.
             </span>
           </div>
         )}

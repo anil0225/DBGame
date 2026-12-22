@@ -13,6 +13,7 @@ import { RadarModal } from './RadarModal';
 import { RecallModal } from './RecallModal';
 import { SandboxPanel } from './SandboxPanel';
 import { SnapshotModal } from './SnapshotModal';
+import { StoryModal } from './StoryModal';
 import { TopBar } from './TopBar';
 import { TrackLandingHero } from './TrackLandingHero';
 import { WorldWorkspace } from './WorldWorkspace';
@@ -34,6 +35,15 @@ const TrackShell: React.FC<TrackShellProps> = ({ trackId }) => {
   const [showCodex, setShowCodex] = useState(false);
   const [showRadar, setShowRadar] = useState(false);
   const [showSnapshot, setShowSnapshot] = useState(false);
+  const [showStory, setShowStory] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const key = `dbgame_story_seen_${trackId}`;
+    if (!window.localStorage.getItem(key)) {
+      window.localStorage.setItem(key, '1');
+      return true;
+    }
+    return false;
+  });
 
   // Apply per-database CSS custom properties for unique realm atmosphere
   useEffect(() => {
@@ -82,6 +92,7 @@ const TrackShell: React.FC<TrackShellProps> = ({ trackId }) => {
         onOpenRecall={() => setShowRecall(true)}
         onOpenRadar={() => setShowRadar(true)}
         onOpenCodex={() => setShowCodex(true)}
+        onOpenStory={() => setShowStory(true)}
         onOpenSnapshot={() => setShowSnapshot(true)}
       />
 
@@ -95,6 +106,7 @@ const TrackShell: React.FC<TrackShellProps> = ({ trackId }) => {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onOpenCrisis={() => setShowCrisis(true)}
+            onOpenStory={() => setShowStory(true)}
           />
         )}
 
@@ -204,6 +216,12 @@ const TrackShell: React.FC<TrackShellProps> = ({ trackId }) => {
         onClose={() => setShowRadar(false)}
       />
       <SnapshotModal open={showSnapshot} onClose={() => setShowSnapshot(false)} />
+      <StoryModal
+        open={showStory}
+        trackId={trackId}
+        accentHex={curriculum.meta.theme.accentHex}
+        onClose={() => setShowStory(false)}
+      />
     </div>
   );
 };

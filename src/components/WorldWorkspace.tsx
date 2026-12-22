@@ -12,6 +12,7 @@ import {
   Target,
   Terminal,
 } from 'lucide-react';
+import { resolveArtUrl } from '../data/storyCampaign';
 import { TIER_LABELS } from '../data/tracksMeta';
 import { sfx } from '../engine/sfx';
 import { Engine3DStage } from '../scene/Engine3DStage';
@@ -204,8 +205,24 @@ export const WorldWorkspace: React.FC<WorldWorkspaceProps> = ({
               stepIndex={stepIdx}
               quality={state.settings.quality3D}
               heightClass="h-64 sm:h-80"
+              heroPose={stepIdx === world.simulatorSteps.length - 1 ? 'celebrate' : 'casting'}
               caption={`Step ${stepIdx + 1}/${world.simulatorSteps.length}: ${activeStep.title}`}
             />
+
+            {/* Live Schema-7 Companion Narrator Strip */}
+            <div className="glass-panel rounded-2xl p-3 flex items-center gap-3 border border-amber-400/25">
+              <img
+                src={resolveArtUrl('companion-schema.jpg', true)}
+                alt="Schema-7"
+                className="w-11 h-11 rounded-xl object-cover border border-amber-400/60 shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-amber-300">
+                  Schema-7 · Live Engine Telemetry Narration
+                </div>
+                <p className="text-xs text-slate-200 leading-relaxed">{activeStep.narrative}</p>
+              </div>
+            </div>
 
             {/* Stepper Controls */}
             <div className="glass-panel rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
@@ -375,6 +392,7 @@ export const WorldWorkspace: React.FC<WorldWorkspaceProps> = ({
       {/* TAB 4: BOSS ARENA */}
       {tab === 'boss' && (
         <BossArena
+          trackId={world.trackId}
           boss={world.boss}
           alreadyDefeated={bossDefeated}
           accentHex={curriculum.meta.theme.accentHex}

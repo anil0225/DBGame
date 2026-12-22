@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_CURRICULA, ALL_WORLDS } from '../data';
+import { REALM_STORIES, resolveArtUrl } from '../data/storyCampaign';
 import { TRACK_LIST } from '../data/tracksMeta';
 import { createInitialPlayerState } from '../store/useGameStore';
 import { applySm2Review, createInitialCardState } from '../engine/sm2';
@@ -60,6 +61,16 @@ describe('DBGame Curriculum Integrity', () => {
     expect(getTrackUrl('sql', 'sql')).toBe('./');
     expect(getHubUrl()).toBe('./');
     expect(getHubUrl('mongodb')).toBe('../');
+    expect(resolveArtUrl('realm-sql.jpg', false)).toBe('./art/realm-sql.jpg');
+    expect(resolveArtUrl('realm-sql.jpg', true)).toBe('../art/realm-sql.jpg');
+
+    for (const t of TRACK_LIST) {
+      const story = REALM_STORIES[t.id];
+      expect(story.openingBeats.length).toBeGreaterThanOrEqual(2);
+      expect(story.bossBanter.intro.length).toBeGreaterThan(10);
+      expect(story.bossBanter.onCrack.length).toBeGreaterThan(10);
+      expect(story.bossBanter.onDefeat.length).toBeGreaterThan(10);
+    }
   });
 
   it('supports SM-2 spaced repetition and checksummed DBG1 snapshot roundtrip + smart merge', () => {
