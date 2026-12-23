@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL_CURRICULA, ALL_WORLDS } from '../data';
 import { REALM_STORIES, resolveArtUrl } from '../data/storyCampaign';
 import { TRACK_LIST } from '../data/tracksMeta';
+import { getToolsForWorld, WORLD_TOOLS } from '../data/worldTools';
 import { createInitialPlayerState } from '../store/useGameStore';
 import { applySm2Review, createInitialCardState } from '../engine/sm2';
 import { encodeSyncCode, parseSnapshotInput, smartMergeStates } from '../engine/snapshot';
@@ -36,6 +37,13 @@ describe('DBGame Curriculum Integrity', () => {
       expect(w.missions.length).toBeGreaterThanOrEqual(1);
       expect(w.recallCards.length).toBeGreaterThanOrEqual(1);
       expect(w.codex.length).toBeGreaterThanOrEqual(1);
+
+      const tools = getToolsForWorld(w.id);
+      expect(tools.length, `World ${w.id} missing earnable tools`).toBeGreaterThanOrEqual(1);
+      for (const tool of tools) {
+        expect(tool.unlockStepIndex).toBeGreaterThanOrEqual(0);
+        expect(tool.unlockStepIndex).toBeLessThan(w.simulatorSteps.length);
+      }
 
       expect(bossIds.has(w.boss.id)).toBe(false);
       bossIds.add(w.boss.id);
@@ -86,6 +94,7 @@ describe('DBGame Curriculum Integrity', () => {
 
     const s1 = createInitialPlayerState();
     s1.xp = 420;
+    s1.earnedTools = [WORLD_TOOLS[0].id];
     s1.worlds['sql-foundations'] = {
       simulatorCompleted: true,
       completedMissionIds: ['sql-w1-m1'],
@@ -98,10 +107,12 @@ describe('DBGame Curriculum Integrity', () => {
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
       expect(parsed.envelope.state.xp).toBe(420);
+      expect(parsed.envelope.state.earnedTools).toContain(WORLD_TOOLS[0].id);
     }
 
     const s2 = createInitialPlayerState();
     s2.xp = 600;
+    s2.earnedTools = [WORLD_TOOLS[1].id];
     s2.worlds['sql-foundations'] = {
       simulatorCompleted: false,
       completedMissionIds: ['sql-w1-m2'],
@@ -109,6 +120,7 @@ describe('DBGame Curriculum Integrity', () => {
     };
     const merged = smartMergeStates(s1, s2);
     expect(merged.xp).toBe(600);
+    expect(merged.earnedTools).toEqual(expect.arrayContaining([WORLD_TOOLS[0].id, WORLD_TOOLS[1].id]));
     expect(merged.worlds['sql-foundations'].simulatorCompleted).toBe(true);
     expect(merged.worlds['sql-foundations'].bossDefeated).toBe(true);
     expect(merged.worlds['sql-foundations'].completedMissionIds).toEqual(

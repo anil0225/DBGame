@@ -216,11 +216,26 @@ export interface TrackCurriculum {
   starterSamples: { label: string; query: string }[];
 }
 
+export interface WorldTool {
+  id: string;
+  worldId: string;
+  trackId: TrackId;
+  name: string;
+  icon: 'compass' | 'shield' | 'zap' | 'key' | 'layers' | 'flame' | 'radar' | 'cpu';
+  unlockStepIndex: number;
+  tagline: string;
+  beginnerRule: string;
+  formulaOrSyntax: string;
+  sandboxSnippet?: string;
+  countersBossShieldCategory: 'Correctness' | 'Edge Cases' | 'Scale & Internals';
+}
+
 export interface WorldProgress {
   simulatorCompleted: boolean;
   completedMissionIds: string[];
   bossDefeated: boolean;
   masteredAt?: number;
+  veteranBypass?: boolean;
 }
 
 export interface CardReviewState {
@@ -240,6 +255,7 @@ export interface PlayerState {
   streakDays: number;
   lastActiveDate: string;
   worlds: Record<string, WorldProgress>;
+  earnedTools: string[];
   reviews: Record<string, CardReviewState>;
   crisisHighScores: Partial<Record<TrackId, number>>;
   sandboxRuns: number;

@@ -119,6 +119,9 @@ export function smartMergeStates(local: PlayerState, incoming: PlayerState): Pla
         ? incoming.lastActiveDate
         : local.lastActiveDate,
     worlds,
+    earnedTools: Array.from(
+      new Set([...(local.earnedTools || []), ...(incoming.earnedTools || [])])
+    ),
     reviews,
     crisisHighScores,
     sandboxRuns: Math.max(local.sandboxRuns, incoming.sandboxRuns),

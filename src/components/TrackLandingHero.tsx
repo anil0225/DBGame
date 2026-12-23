@@ -12,9 +12,11 @@ import {
   Sparkles,
   Terminal,
   Trophy,
+  Wrench,
 } from 'lucide-react';
 import { REALM_STORIES, resolveArtUrl } from '../data/storyCampaign';
 import { TIER_LABELS } from '../data/tracksMeta';
+import { getToolsForTrack, getToolsForWorld } from '../data/worldTools';
 import { getShareableTrackPath } from '../engine/routes';
 import { sfx } from '../engine/sfx';
 import { Engine3DStage } from '../scene/Engine3DStage';
@@ -27,6 +29,7 @@ interface TrackLandingHeroProps {
   onOpenSandbox: () => void;
   onOpenCrisis: () => void;
   onOpenStory: () => void;
+  onOpenArsenal: () => void;
 }
 
 export const TrackLandingHero: React.FC<TrackLandingHeroProps> = ({
@@ -35,11 +38,15 @@ export const TrackLandingHero: React.FC<TrackLandingHeroProps> = ({
   onOpenSandbox,
   onOpenCrisis,
   onOpenStory,
+  onOpenArsenal,
 }) => {
   const { state } = useGame();
   const { meta, worlds } = curriculum;
   const story = REALM_STORIES[meta.id];
   const [copiedLink, setCopiedLink] = useState(false);
+
+  const trackTools = getToolsForTrack(meta.id);
+  const earnedTrackToolCount = trackTools.filter((t) => state.earnedTools.includes(t.id)).length;
 
   const bannerUrl = resolveArtUrl(story.bannerArtFile, true);
   const heroUrl = resolveArtUrl('hero-architect.jpg', true);
@@ -220,6 +227,57 @@ export const TrackLandingHero: React.FC<TrackLandingHeroProps> = ({
         </div>
       </section>
 
+      {/* 3-Step Beginner "Learn -> Earn Tools -> Wield" Guide Banner */}
+      <section className="glass-panel rounded-2xl p-4 sm:p-5 border border-amber-400/25 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1 w-full">
+          <div className="rounded-xl bg-slate-900/85 border border-slate-800 p-3 flex items-start gap-2.5">
+            <span className="w-6 h-6 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-xs font-mono font-bold flex items-center justify-center shrink-0">
+              1
+            </span>
+            <div>
+              <div className="text-xs font-bold text-white">Learn in 3D Visual Lab</div>
+              <p className="text-[11px] text-slate-400">
+                Step through animated internals with Schema-7 — zero prior experience required.
+              </p>
+            </div>
+          </div>
+          <div className="rounded-xl bg-slate-900/85 border border-amber-400/30 p-3 flex items-start gap-2.5">
+            <span className="w-6 h-6 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-mono font-bold flex items-center justify-center shrink-0">
+              2
+            </span>
+            <div>
+              <div className="text-xs font-bold text-amber-200">Earn & Forge DB Tools</div>
+              <p className="text-[11px] text-slate-400">
+                Every concept forges a real Tool ({earnedTrackToolCount}/{trackTools.length} forged) into your Toolbelt.
+              </p>
+            </div>
+          </div>
+          <div className="rounded-xl bg-slate-900/85 border border-emerald-400/25 p-3 flex items-start gap-2.5">
+            <span className="w-6 h-6 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-mono font-bold flex items-center justify-center shrink-0">
+              3
+            </span>
+            <div>
+              <div className="text-xs font-bold text-emerald-200">Wield in Questions & Bosses</div>
+              <p className="text-[11px] text-slate-400">
+                Click earned tools to recall patterns, inject queries, and counter 3D Boss Shields!
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            sfx.click();
+            onOpenArsenal();
+          }}
+          className="px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/45 text-amber-200 text-xs font-bold flex items-center gap-2 shrink-0"
+        >
+          <Wrench className="w-4 h-4" />
+          View Toolbelt ({earnedTrackToolCount}/{trackTools.length})
+        </button>
+      </section>
+
       {/* Basics -> Advanced Mastery Tiered Roadmap */}
       <section className="space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-2">
@@ -250,7 +308,8 @@ export const TrackLandingHero: React.FC<TrackLandingHeroProps> = ({
                   const prog = state.worlds[w.id];
                   const doneMissions = prog?.completedMissionIds.length || 0;
                   const bossDone = Boolean(prog?.bossDefeated);
-                  const simDone = Boolean(prog?.simulatorCompleted);
+                  const wTools = getToolsForWorld(w.id);
+                  const earnedWTools = wTools.filter((t) => state.earnedTools.includes(t.id)).length;
 
                   return (
                     <div
@@ -284,8 +343,8 @@ export const TrackLandingHero: React.FC<TrackLandingHeroProps> = ({
                         <p className="text-xs text-slate-300 leading-relaxed">{w.summary}</p>
 
                         <div className="flex flex-wrap gap-2 text-[11px] font-mono">
-                          <span className={`px-2 py-0.5 rounded-md border ${simDone ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300' : 'bg-slate-900 border-slate-800 text-slate-400'}`}>
-                            {simDone ? '✓ ' : ''}3D Lab ({w.simulatorSteps.length} steps)
+                          <span className={`px-2 py-0.5 rounded-md border ${earnedWTools >= wTools.length ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300' : 'bg-amber-500/10 border-amber-400/35 text-amber-200'}`}>
+                            {earnedWTools >= wTools.length ? '✓ ' : '⚒ '}Tools {earnedWTools}/{wTools.length}
                           </span>
                           <span className={`px-2 py-0.5 rounded-md border ${doneMissions >= w.missions.length ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300' : 'bg-slate-900 border-slate-800 text-slate-400'}`}>
                             Missions {doneMissions}/{w.missions.length}

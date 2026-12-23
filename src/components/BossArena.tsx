@@ -1,29 +1,36 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Shield, ShieldAlert, Skull, Sparkles, Trophy, XCircle } from 'lucide-react';
 import { REALM_STORIES } from '../data/storyCampaign';
+import { getToolsForWorld } from '../data/worldTools';
 import { sfx } from '../engine/sfx';
 import { Boss3DStage } from '../scene/Boss3DStage';
 import { useGame } from '../store/useGameStore';
 import { TrackId, WorldBoss } from '../types/game';
 import { CodeBlock } from './CodeBlock';
+import { ToolbeltBar } from './ToolbeltBar';
 
 interface BossArenaProps {
   trackId: TrackId;
+  worldId: string;
   boss: WorldBoss;
   alreadyDefeated: boolean;
   accentHex: string;
   onDefeat: (xp: number) => void;
+  onGoLearn: () => void;
 }
 
 export const BossArena: React.FC<BossArenaProps> = ({
   trackId,
+  worldId,
   boss,
   alreadyDefeated,
   accentHex,
   onDefeat,
+  onGoLearn,
 }) => {
   const { state } = useGame();
   const banter = REALM_STORIES[trackId].bossBanter;
+  const worldTools = getToolsForWorld(worldId);
 
   const [brokenShields, setBrokenShields] = useState<Record<string, boolean>>(() =>
     alreadyDefeated
@@ -164,6 +171,16 @@ export const BossArena: React.FC<BossArenaProps> = ({
           })}
         </div>
       </div>
+
+      {/* Active Earned Toolbelt with Shield-Counter Highlights */}
+      <ToolbeltBar
+        worldTools={worldTools}
+        earnedToolIds={state.earnedTools}
+        accentHex={accentHex}
+        contextLabel="Boss Combat"
+        activeBossCategory={activeShield.category}
+        onGoLearn={onGoLearn}
+      />
 
       {/* Active Shield Tactical Strike */}
       <div className="glass-panel rounded-2xl p-4 sm:p-5 space-y-3">

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Cpu, Play, RotateCcw, Sparkles, Terminal, XCircle } from 'lucide-react';
 import { resetTrackSandbox, runTrackSandbox } from '../engine/sandboxes';
 import { SQL_SCHEMA_SUMMARY } from '../engine/sandboxes/sqlSandbox';
@@ -13,6 +13,7 @@ interface SandboxPanelProps {
   goalTip?: string;
   sandboxLabel: string;
   accentHex: string;
+  injectedQuery?: { text: string; seq: number } | null;
 }
 
 export const SandboxPanel: React.FC<SandboxPanelProps> = ({
@@ -22,11 +23,18 @@ export const SandboxPanel: React.FC<SandboxPanelProps> = ({
   goalTip,
   sandboxLabel,
   accentHex,
+  injectedQuery,
 }) => {
   const { dispatch } = useGame();
   const [query, setQuery] = useState(initialQuery);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<SandboxExecutionResult | null>(null);
+
+  useEffect(() => {
+    if (injectedQuery && injectedQuery.seq > 0) {
+      setQuery(injectedQuery.text);
+    }
+  }, [injectedQuery]);
 
   const handleRun = async () => {
     setRunning(true);

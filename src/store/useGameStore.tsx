@@ -17,6 +17,7 @@ export function createInitialPlayerState(): PlayerState {
     streakDays: 1,
     lastActiveDate: todayIso(),
     worlds: {},
+    earnedTools: [],
     reviews: {},
     crisisHighScores: {},
     sandboxRuns: 0,
@@ -44,6 +45,7 @@ function loadState(): PlayerState {
         ...(parsed.settings || {}),
       },
       worlds: parsed.worlds || {},
+      earnedTools: Array.isArray(parsed.earnedTools) ? parsed.earnedTools : [],
       reviews: parsed.reviews || {},
       crisisHighScores: parsed.crisisHighScores || {},
     };
@@ -54,6 +56,8 @@ function loadState(): PlayerState {
 
 export type GameAction =
   | { type: 'COMPLETE_SIMULATOR'; worldId: string }
+  | { type: 'EARN_TOOL'; toolId: string; xp?: number }
+  | { type: 'ENABLE_VETERAN_BYPASS'; worldId: string }
   | { type: 'COMPLETE_MISSION'; worldId: string; missionId: string; xp: number; totalMissions: number }
   | { type: 'DEFEAT_BOSS'; worldId: string; xp: number }
   | { type: 'RECORD_SANDBOX_RUN'; bonusXp?: number }
@@ -99,6 +103,34 @@ function reducer(state: PlayerState, action: GameAction): PlayerState {
           [action.worldId]: {
             ...existing,
             simulatorCompleted: true,
+          },
+        },
+      };
+    }
+
+    case 'EARN_TOOL': {
+      if (state.earnedTools.includes(action.toolId)) return state;
+      return {
+        ...state,
+        ...touchStreak(state),
+        xp: state.xp + (action.xp ?? 30),
+        earnedTools: [...state.earnedTools, action.toolId],
+      };
+    }
+
+    case 'ENABLE_VETERAN_BYPASS': {
+      const existing = state.worlds[action.worldId] || {
+        simulatorCompleted: false,
+        completedMissionIds: [],
+        bossDefeated: false,
+      };
+      return {
+        ...state,
+        worlds: {
+          ...state.worlds,
+          [action.worldId]: {
+            ...existing,
+            veteranBypass: true,
           },
         },
       };

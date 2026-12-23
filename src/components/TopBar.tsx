@@ -12,6 +12,7 @@ import {
   Sparkles,
   Volume2,
   VolumeX,
+  Wrench,
 } from 'lucide-react';
 import { TRACK_LIST, TRACKS_META } from '../data/tracksMeta';
 import { getHubUrl, getTrackUrl } from '../engine/routes';
@@ -27,6 +28,9 @@ interface TopBarProps {
   onOpenRadar?: () => void;
   onOpenCrisis?: () => void;
   onOpenStory?: () => void;
+  onOpenArsenal?: () => void;
+  earnedToolCount?: number;
+  totalToolCount?: number;
   onOpenSnapshot: () => void;
 }
 
@@ -38,6 +42,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenRadar,
   onOpenCrisis,
   onOpenStory,
+  onOpenArsenal,
+  earnedToolCount = 0,
+  totalToolCount = 0,
   onOpenSnapshot,
 }) => {
   const { state, dispatch } = useGame();
@@ -156,6 +163,23 @@ export const TopBar: React.FC<TopBarProps> = ({
             >
               <Sparkles className="w-3.5 h-3.5" />
               Story
+            </button>
+          )}
+          {onOpenArsenal && (
+            <button
+              type="button"
+              onClick={() => {
+                sfx.click();
+                onOpenArsenal();
+              }}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 hover:bg-amber-500/25 text-xs font-semibold transition-colors"
+              title="Open Earned Database Toolbelt Arsenal"
+            >
+              <Wrench className="w-3.5 h-3.5" />
+              Tools
+              <span className="px-1.5 py-0.2 rounded-full bg-amber-400/25 text-amber-100 text-[10px] font-mono font-bold">
+                {earnedToolCount}/{totalToolCount}
+              </span>
             </button>
           )}
           {onOpenCrisis && (

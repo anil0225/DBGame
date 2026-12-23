@@ -2,10 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Terminal } from 'lucide-react';
 import { getTrackCurriculum } from '../data';
 import { TRACK_LIST } from '../data/tracksMeta';
+import { getToolsForTrack } from '../data/worldTools';
 import { getHubUrl, getTrackUrl } from '../engine/routes';
 import { sfx } from '../engine/sfx';
 import { GameProvider, useGame } from '../store/useGameStore';
 import { TrackId } from '../types/game';
+import { ArsenalModal } from './ArsenalModal';
 import { CodexModal } from './CodexModal';
 import { CrisisBlitzModal } from './CrisisBlitzModal';
 import { MobileBottomNav } from './MobileBottomNav';
@@ -34,6 +36,7 @@ const TrackShell: React.FC<TrackShellProps> = ({ trackId }) => {
   const [showRecall, setShowRecall] = useState(false);
   const [showCodex, setShowCodex] = useState(false);
   const [showRadar, setShowRadar] = useState(false);
+  const [showArsenal, setShowArsenal] = useState(false);
   const [showSnapshot, setShowSnapshot] = useState(false);
   const [showStory, setShowStory] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -59,6 +62,12 @@ const TrackShell: React.FC<TrackShellProps> = ({ trackId }) => {
   const trackCards = useMemo(
     () => curriculum.worlds.flatMap((w) => w.recallCards),
     [curriculum]
+  );
+
+  const trackTools = useMemo(() => getToolsForTrack(trackId), [trackId]);
+  const earnedTrackTools = useMemo(
+    () => trackTools.filter((t) => state.earnedTools.includes(t.id)).length,
+    [trackTools, state.earnedTools]
   );
 
   const dueRecallCount = useMemo(
@@ -93,6 +102,9 @@ const TrackShell: React.FC<TrackShellProps> = ({ trackId }) => {
         onOpenRadar={() => setShowRadar(true)}
         onOpenCodex={() => setShowCodex(true)}
         onOpenStory={() => setShowStory(true)}
+        onOpenArsenal={() => setShowArsenal(true)}
+        earnedToolCount={earnedTrackTools}
+        totalToolCount={trackTools.length}
         onOpenSnapshot={() => setShowSnapshot(true)}
       />
 
@@ -107,6 +119,7 @@ const TrackShell: React.FC<TrackShellProps> = ({ trackId }) => {
             }}
             onOpenCrisis={() => setShowCrisis(true)}
             onOpenStory={() => setShowStory(true)}
+            onOpenArsenal={() => setShowArsenal(true)}
           />
         )}
 
@@ -214,6 +227,12 @@ const TrackShell: React.FC<TrackShellProps> = ({ trackId }) => {
         curriculum={curriculum}
         onJumpToWorld={(wid) => handleOpenWorld(wid, 'visualize')}
         onClose={() => setShowRadar(false)}
+      />
+      <ArsenalModal
+        open={showArsenal}
+        curriculum={curriculum}
+        onJumpToWorld={(wid) => handleOpenWorld(wid, 'visualize')}
+        onClose={() => setShowArsenal(false)}
       />
       <SnapshotModal open={showSnapshot} onClose={() => setShowSnapshot(false)} />
       <StoryModal
